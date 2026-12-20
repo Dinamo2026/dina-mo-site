@@ -72,12 +72,19 @@ nav button.on{color:var(--blue);font-weight:600}
 <section id="s-food">
   <div class="card">
     <h2>להוסיף ארוחה</h2>
-    <input id="fName" placeholder="מה אכלתי">
+    <input id="fName" placeholder="מה אכלתי (למשל: ביצה, קוטג׳, פיתה)" autocomplete="off" oninput="onName()">
+    <div class="chips" id="sugg" style="margin:-4px 0 10px"></div>
+    <div class="grid2">
+      <label class="mute">כמות<input id="fQty" type="number" inputmode="decimal" value="1" oninput="calcFood()"></label>
+      <label class="mute">יחידה<select id="fUnit" onchange="unitChange()"><option value="u">יחידה</option><option value="g">גרם</option></select></label>
+    </div>
+    <div id="fCalc" class="tip" style="display:none"></div>
     <div class="grid2">
       <label class="mute">קלוריות<input id="fKcal" type="number" inputmode="numeric"></label>
       <label class="mute">חלבון (גרם)<input id="fProt" type="number" inputmode="numeric"></label>
     </div>
     <label class="mute">פחמימות (גרם)<input id="fCarb" type="number" inputmode="numeric"></label>
+    <p class="mute" style="margin:-4px 0 10px;font-size:13px">מאכל שלא במאגר — ממלאים פעם אחת, והאפליקציה זוכרת אותו להבא.</p>
     <button onclick="addFood()">הוספה</button>
     <p class="mute" style="margin:12px 0 6px">הוספה מהירה:</p>
     <div class="chips" id="presets"></div>
@@ -193,7 +200,7 @@ function render(){
   const f=st.food[dkey()]||[];const sum=k=>f.reduce((a,x)=>a+(+x[k]||0),0);
   bar('kcalBar','kcalTxt',sum('kcal'),st.set.kcal,'קק״ל');bar('protBar','protTxt',sum('prot'),st.set.prot,'ג׳');
   bar('carbBar','carbTxt',sum('carb'),st.set.carb,'ג׳');bar('waterBar','waterTxt',st.water[dkey()]||0,st.set.water,'כוסות');
-  $('foodList').innerHTML=f.length?f.map((x,i)=>`<li><span>${esc(x.name)}</span><span class="mute">${x.kcal||0} קק״ל · ${x.prot||0} ח׳ <button class="x" onclick="delFood(${i})">✕</button></span></li>`).join(''):'<li class="mute">עוד לא נרשם כלום</li>';
+  $('foodList').innerHTML=f.length?f.map((x,i)=>`<li><span>${esc(x.name)}${x.qty?` <span class="mute">(${esc(x.qty)})</span>`:''}</span><span class="mute" style="white-space:nowrap">${x.kcal||0} קק״ל · ${Math.round(x.prot||0)} ג׳ חלבון <button class="x" onclick="delFood(${i})">✕</button></span></li>`).join(''):'<li class="mute">עוד לא נרשם כלום</li>';
   // week (Sunday start)
   const start=new Date(t);start.setDate(t.getDate()-t.getDay());let mins=0,n=0;
   $('week').innerHTML=DAYS.map((d,i)=>{const dd=new Date(start);dd.setDate(start.getDate()+i);const k=dkey(dd);const tr=st.train.filter(x=>x.date===k);tr.forEach(x=>{mins+=+x.min||0;n++});return `<div class="${tr.length?'done':''} ${i===t.getDay()?'today':''}">${d[0]}׳</div>`}).join('');
@@ -207,7 +214,63 @@ function render(){
 }
 $('presets').innerHTML=PRESETS.map((p,i)=>`<button onclick="addPreset(${i})">${p[0]}</button>`).join('');
 function addPreset(i){const p=PRESETS[i];(st.food[dkey()]??=[]).push({name:p[0],kcal:p[1],prot:p[2],carb:p[3]});save();render()}
-function addFood(){const name=$('fName').value.trim();if(!name)return;(st.food[dkey()]??=[]).push({name,kcal:+$('fKcal').value||0,prot:+$('fProt').value||0,carb:+$('fCarb').value||0});['fName','fKcal','fProt','fCarb'].forEach(k=>$(k).value='');save();render()}
+// מאגר מאכלים: [שם, קק"ל ל-100 ג׳, חלבון ל-100 ג׳, פחמימה ל-100 ג׳, שם יחידה, גרם ליחידה]
+const FOODS=[
+['ביצה',143,12.6,0.7,'ביצה',55],['חביתה (2 ביצים)',190,12,1,'חביתה',115],['ביצה קשה',155,12.6,1.1,'ביצה',50],['שקשוקה',110,6.5,5,'מנה',300],
+['חלבון ביצה',52,11,0.7,'חלבון',33],['קוטג׳ 5%',100,11,2,'גביע',250],['קוטג׳ 3%',85,11.5,2.5,'גביע',250],['גבינה לבנה 5%',95,9,4,'גביע',250],
+['גבינה צהובה 28%',350,27,0,'פרוסה',20],['גבינה צהובה 9%',255,31,1,'פרוסה',20],['גבינה בולגרית 5%',140,16,1,'כף',30],['פטה',260,14,4,'כף',30],
+['לבנה',160,6,4,'כף',30],['מוצרלה',280,22,2,'כדור',125],['יוגורט 3%',65,3.5,5,'גביע',200],['יוגורט חלבון',70,10,4,'גביע',200],['יוגורט יווני',115,8,4,'גביע',150],
+['מעדן חלבון (פרו)',75,10,6,'גביע',200],['חלב 3%',60,3.3,4.8,'כוס',240],['חלב 1%',42,3.3,5,'כוס',240],['משקה שיבולת שועל',45,0.5,7,'כוס',240],['משקה סויה',35,3.2,1,'כוס',240],
+['חזה עוף',165,31,0,'מנה',150],['פרגית',210,26,0,'מנה',150],['שניצל',250,18,14,'שניצל',130],['כרעיים עוף',215,26,0,'כרעיים',200],['הודו',140,29,0,'מנה',150],
+['פסטרמה הודו',105,18,3,'פרוסה',15],['קציצות בשר',240,16,8,'קציצה',50],['המבורגר',250,17,3,'קציצה',150],['בשר טחון',250,17,0,'מנה',150],['סטייק',250,26,0,'מנה',200],
+['שווארמה',230,20,2,'מנה',150],['נקניקיה',270,11,3,'נקניקיה',50],['סלמון',208,20,0,'מנה',150],['אמנון / דג לבן',130,26,0,'מנה',150],['טונה במים',116,26,0,'קופסה',110],
+['טונה בשמן',190,25,0,'קופסה',110],['סרדינים',208,25,0,'קופסה',90],['טופו',120,13,2,'מנה',150],['פלאפל',330,13,32,'כדור',17],
+['עדשים מבושלות',116,9,20,'כוס',200],['חומוס (ממרח)',170,7,14,'כף',30],['חומוס מבושל',165,9,27,'כוס',160],['שעועית מבושלת',127,8.7,22,'כוס',180],['אדממה',121,12,9,'כוס',150],
+['טחינה גולמית',600,24,10,'כף',15],['טחינה מוכנה',300,9,6,'כף',30],['חמאת בוטנים',590,25,20,'כף',16],['שקדים',580,21,22,'חופן',30],['אגוזי מלך',650,15,14,'חופן',30],
+['קשיו',555,18,30,'חופן',30],['בוטנים',570,26,16,'חופן',30],['גרעינים',580,21,20,'חופן',30],['זרעי צ׳יה',490,17,42,'כף',12],
+['לחם',250,9,48,'פרוסה',30],['לחם מלא',240,10,42,'פרוסה',30],['פיתה',275,9,55,'פיתה',90],['לחמניה',280,9,52,'לחמניה',80],['באגט',270,9,55,'מנה',100],
+['טורטיה',300,8,50,'טורטיה',60],['קרקר',420,10,70,'קרקר',8],['פריכית אורז',390,8,80,'פריכית',9],['פריכית תירס',380,8,82,'פריכית',8],['בורקס',400,8,35,'בורקס',100],
+['אורז מבושל',130,2.7,28,'כוס',160],['פסטה מבושלת',158,5.8,31,'כוס',140],['קוסקוס מבושל',112,3.8,23,'כוס',160],['בורגול מבושל',83,3,19,'כוס',180],
+['קינואה מבושלת',120,4.4,21,'כוס',185],['פתיתים מבושלים',150,5,30,'כוס',160],['תפוח אדמה',87,2,20,'תפוח אדמה',170],['בטטה',90,2,21,'בטטה',150],['צ׳יפס',310,3.4,41,'מנה',150],
+['תירס',96,3.4,21,'קלח',100],['שיבולת שועל',380,13,60,'חצי כוס',40],['גרנולה',470,10,64,'חצי כוס',55],['קורנפלקס',370,7,84,'כוס',30],
+['פיצה',270,11,33,'משולש',110],['מלוואח',320,6,35,'מלוואח',130],['ג׳חנון',350,7,45,'ג׳חנון',150],['סביח',220,7,20,'מנה',350],['מג׳דרה',150,5,26,'כוס',200],
+['בננה',89,1.1,23,'בננה',120],['תפוח',52,0.3,14,'תפוח',180],['תפוז',47,0.9,12,'תפוז',180],['קלמנטינה',53,0.8,13,'קלמנטינה',75],['אגס',57,0.4,15,'אגס',170],
+['ענבים',69,0.7,18,'כוס',150],['תותים',32,0.7,8,'כוס',150],['אבטיח',30,0.6,8,'פרוסה',300],['מלון',34,0.8,8,'פרוסה',200],['אפרסק',39,0.9,10,'אפרסק',150],
+['מנגו',60,0.8,15,'מנגו',300],['אבוקדו',160,2,9,'חצי אבוקדו',100],['רימון',83,1.7,19,'רימון',250],['תמר מג׳הול',277,1.8,75,'תמר',24],['תמר',282,2.5,75,'תמר',8],
+['תאנה',74,0.8,19,'תאנה',50],['צימוקים',300,3,79,'חופן',30],['פירות יבשים',290,3,70,'חופן',30],
+['מלפפון',15,0.7,3.6,'מלפפון',120],['עגבניה',18,0.9,3.9,'עגבניה',120],['גזר',41,0.9,10,'גזר',70],['פלפל',26,1,6,'פלפל',150],['חסה',15,1.4,3,'כוס',50],
+['ברוקולי',35,2.8,7,'כוס',90],['כרובית',25,2,5,'כוס',100],['פטריות',22,3,3,'כוס',70],['קישוא',17,1.2,3,'קישוא',200],['חציל קלוי',35,1,8,'מנה',150],
+['סלט ירקות',25,1,5,'קערה',200],['סלט ישראלי',60,1,5,'קערה',200],['מרק ירקות',40,1.5,7,'קערה',300],['מרק עוף',45,4,4,'קערה',300],['מרק עדשים',90,6,14,'קערה',300],
+['שמן זית',884,0,0,'כף',13],['חמאה',717,0.9,0,'כף',14],['מיונז',680,1,1,'כף',14],['דבש',304,0.3,82,'כף',21],['ריבה',250,0.4,63,'כף',20],['סוכר',387,0,100,'כפית',5],
+['שוקולד',540,7,58,'שורה',25],['שוקולד מריר',600,8,45,'שורה',25],['במבה',535,16,40,'שקית',25],['ביסלי',490,9,64,'שקית',70],['עוגיה',480,6,65,'עוגיה',15],['עוגה',380,5,50,'פרוסה',80],
+['גלידה',210,3.5,24,'כדור',60],['חטיף אנרגיה',400,7,65,'חטיף',40],['חטיף חלבון',360,33,35,'חטיף',60],['ג׳ל אנרגיה',250,0,62,'ג׳ל',40],['אבקת חלבון',380,75,8,'סקופ',30],
+['שייק חלבון',150,25,5,'בקבוק',330],['קפה עם חלב',40,2,3,'כוס',240],['הפוך',50,3,5,'כוס',250],['מיץ תפוזים',45,0.7,10,'כוס',240],['קולה',42,0,10.6,'כוס',330],['בירה',43,0.5,3.6,'בקבוק',330],['יין',85,0.1,2.6,'כוס',150]
+];
+const norm=s=>String(s).replace(/[֑-ׇ׳'"״`]/g,'').replace(/\s+/g,' ').trim();
+const fin=s=>norm(s).replace(/[ךםןףץ]/g,c=>({'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'}[c]));
+let curFood=null;
+function allFoods(){return [...Object.values(st.custom||{}),...FOODS.map(f=>({name:f[0],kcal:f[1],prot:f[2],carb:f[3],unit:f[4],ug:f[5]}))]}
+function findFoods(q){q=fin(q);if(q.length<2)return[];const qs=q.split(' ').map(w=>w.replace(/(ים|ות)$/,'')).filter(Boolean);
+  return allFoods().map(f=>{const n=fin(f.name);let s=0;if(n===q)s=100;else if(n.startsWith(q))s=60;else if(n.includes(q))s=40;else if(qs.every(w=>n.includes(w)))s=30;else if(qs.some(w=>w.length>2&&n.includes(w)))s=10;return{f,s:s+(f.custom?5:0)}}).filter(x=>x.s).sort((a,b)=>b.s-a.s).slice(0,6).map(x=>x.f)}
+function onName(){curFood=null;$('fCalc').style.display='none';const m=findFoods($('fName').value);
+  $('sugg').innerHTML=m.map((f,i)=>`<button type="button" data-i="${i}">${esc(f.name)}</button>`).join('');
+  $('sugg').querySelectorAll('button').forEach(b=>b.onclick=()=>pickFood(m[+b.dataset.i]));
+  if(m.length&&fin(m[0].name)===fin($('fName').value))pickFood(m[0],true)}
+function pickFood(f,keep){curFood=f;if(!keep)$('fName').value=f.name;$('sugg').innerHTML='';
+  $('fUnit').options[0].textContent=f.unit+` (${f.ug} ג׳)`;$('fUnit').value='u';$('fQty').value=1;calcFood()}
+function unitChange(){if(!curFood)return;const q=+$('fQty').value||1;$('fQty').value=$('fUnit').value==='g'?Math.round(q*curFood.ug):Math.round(q/curFood.ug*10)/10||1;calcFood()}
+function foodVals(f,qty,unit){const g=unit==='g'?qty:qty*f.ug;const r=v=>Math.round(v*g/100*10)/10;return{g,kcal:Math.round(f.kcal*g/100),prot:r(f.prot),carb:r(f.carb)}}
+function calcFood(){if(!curFood)return;const q=+$('fQty').value||0,u=$('fUnit').value;const v=foodVals(curFood,q,u);
+  $('fKcal').value=v.kcal;$('fProt').value=Math.round(v.prot);$('fCarb').value=Math.round(v.carb);
+  $('fCalc').style.display='block';$('fCalc').innerHTML=`<b>${v.kcal} קק״ל · ${Math.round(v.prot)} ג׳ חלבון</b> <span class="mute">(${Math.round(v.g)} ג׳)</span>`}
+function addFood(){const name=$('fName').value.trim();if(!name)return;
+  if(!curFood){const m=findFoods(name);if(m.length&&!$('fKcal').value&&!$('fProt').value){pickFood(m[0])}}
+  const name2=$('fName').value.trim(),kcal=+$('fKcal').value||0,prot=+$('fProt').value||0,carb=+$('fCarb').value||0;
+  if(!curFood&&!kcal&&!prot){$('fCalc').style.display='block';$('fCalc').innerHTML='לא מצאתי את המאכל במאגר — כתבי קלוריות וחלבון פעם אחת, ואזכור להבא.';return}
+  let qty='';if(curFood){const q=+$('fQty').value||1;qty=$('fUnit').value==='g'?`${q} ג׳`:`${q} ${curFood.unit}`}
+  else{(st.custom??={})[fin(name)]={name,kcal,prot,carb,unit:'מנה',ug:100,custom:1}}
+  (st.food[dkey()]??=[]).push({name:name2,qty,kcal,prot,carb});
+  ['fName','fKcal','fProt','fCarb'].forEach(k=>$(k).value='');$('fQty').value=1;$('fUnit').options[0].textContent='יחידה';$('sugg').innerHTML='';$('fCalc').style.display='none';curFood=null;save();render()}
 function delFood(i){st.food[dkey()].splice(i,1);save();render()}
 function addWater(n){st.water[dkey()]=Math.max(0,(st.water[dkey()]||0)+n);save();render()}
 function addTrain(){st.train.push({id:Date.now(),date:dkey(),type:$('tType').value,min:+$('tMin').value||0,rpe:+$('tRpe').value||0,note:$('tNote').value.trim()});['tMin','tRpe','tNote'].forEach(k=>$(k).value='');save();render()}
