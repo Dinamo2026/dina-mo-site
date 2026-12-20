@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex,nofollow">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>דינמו כושר — תזונה ואימונים</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#14233c;--blue:#1f6fb2;--sky:#e8f1f9;--ink:#1b1f24;--mute:#6b7480;--ok:#2e8b57;--warn:#d9822b;--bg:#f6f8fb}
+*{box-sizing:border-box}
+body{margin:0;font-family:Rubik,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:17px;padding-bottom:80px}
+header{background:var(--navy);color:#fff;padding:18px 18px 14px}
+header h1{margin:0;font-weight:300;font-size:22px}
+header p{margin:4px 0 0;opacity:.75;font-size:14px;font-weight:300}
+main{padding:14px;max-width:520px;margin:auto}
+section{display:none}section.on{display:block}
+.card{background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(20,35,60,.08)}
+.card h2{margin:0 0 10px;font-size:17px;font-weight:600;color:var(--navy)}
+.bar{height:10px;background:var(--sky);border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mute{color:var(--mute);font-size:14px}
+input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid #d5dce5;border-radius:10px;margin:4px 0 10px;background:#fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
+button.ghost{background:var(--sky);color:var(--navy);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:var(--sky);color:var(--navy);font-weight:400;font-size:14px;padding:7px 10px}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{padding:9px 0;border-bottom:1px solid #eef1f5;display:flex;justify-content:space-between;gap:8px}
+ul.list li:last-child{border:0}
+.x{background:none;color:#b33;padding:0 6px;font-weight:400}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px}
+.week div{background:var(--sky);border-radius:8px;padding:6px 2px}
+.week div.done{background:var(--ok);color:#fff}
+.week div.today{outline:2px solid var(--blue)}
+nav{position:fixed;bottom:0;inset-inline:0;background:#fff;display:flex;border-top:1px solid #e3e8ef;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--mute);font-weight:400;font-size:14px;padding:12px 0;border-radius:0}
+nav button.on{color:var(--blue);font-weight:600}
+.tip{border-inline-start:3px solid var(--blue);padding-inline-start:10px;margin:8px 0;font-size:15px}
+</style>
+</head>
+<body>
+<header><h1>דינמו כושר</h1><p id="today"></p></header>
+<main>
+
+<!-- היום -->
+<section id="s-home" class="on">
+  <div class="card">
+    <h2>תזונה היום</h2>
+    <div class="row"><span>קלוריות</span><span id="kcalTxt"></span></div><div class="bar"><i id="kcalBar"></i></div>
+    <div class="row"><span>חלבון</span><span id="protTxt"></span></div><div class="bar"><i id="protBar"></i></div>
+    <div class="row"><span>פחמימות</span><span id="carbTxt"></span></div><div class="bar"><i id="carbBar"></i></div>
+    <div class="row"><span>מים</span><span id="waterTxt"></span></div><div class="bar"><i id="waterBar"></i></div>
+    <div class="chips" style="margin-top:8px"><button onclick="addWater(1)">+ כוס מים</button><button onclick="addWater(-1)">− כוס</button></div>
+  </div>
+  <div class="card">
+    <h2>השבוע</h2>
+    <div class="week" id="week"></div>
+    <p class="mute" id="weekSum"></p>
+  </div>
+  <div class="card">
+    <h2>האימון של היום לפי התוכנית</h2>
+    <div id="planToday"></div>
+  </div>
+</section>
+
+<!-- תזונה -->
+<section id="s-food">
+  <div class="card">
+    <h2>להוסיף ארוחה</h2>
+    <input id="fName" placeholder="מה אכלתי">
+    <div class="grid2">
+      <label class="mute">קלוריות<input id="fKcal" type="number" inputmode="numeric"></label>
+      <label class="mute">חלבון (גרם)<input id="fProt" type="number" inputmode="numeric"></label>
+    </div>
+    <label class="mute">פחמימות (גרם)<input id="fCarb" type="number" inputmode="numeric"></label>
+    <button onclick="addFood()">הוספה</button>
+    <p class="mute" style="margin:12px 0 6px">הוספה מהירה:</p>
+    <div class="chips" id="presets"></div>
+  </div>
+  <div class="card"><h2>מה אכלתי היום</h2><ul class="list" id="foodList"></ul></div>
+  <div class="card">
+    <h2>דלק לרכיבה</h2>
+    <div class="tip"><b>לפני:</b> 2–3 שעות לפני — ארוחה עם פחמימה וקצת חלבון (שיבולת שועל, לחם ודבש, ביצה).</div>
+    <div class="tip"><b>בזמן:</b> ברכיבה מעל שעה — 30–60 גרם פחמימה לשעה (תמרים, בננה, ג׳ל), ושתייה בלגימות כל 15–20 דקות.</div>
+    <div class="tip"><b>אחרי:</b> עד שעה אחרי — חלבון 20–30 גרם עם פחמימה (יוגורט וגרנולה, שקשוקה ולחם).</div>
+  </div>
+</section>
+
+<!-- אימונים -->
+<section id="s-train">
+  <div class="card">
+    <h2>לרשום אימון</h2>
+    <select id="tType">
+      <option>רכיבת שטח</option><option>רכיבת כביש</option><option>כוח</option><option>ריצה / הליכה</option><option>גמישות ומוביליטי</option><option>הדרכה (רכיבה עם קבוצה)</option>
+    </select>
+    <div class="grid2">
+      <label class="mute">דקות<input id="tMin" type="number" inputmode="numeric"></label>
+      <label class="mute">עצימות (1–10)<input id="tRpe" type="number" min="1" max="10" inputmode="numeric"></label>
+    </div>
+    <label class="mute">ק״מ / טיפוס / הערה<input id="tNote" placeholder="למשל: 32 ק״מ, 650 מ׳ טיפוס"></label>
+    <button onclick="addTrain()">שמירה</button>
+  </div>
+  <div class="card"><h2>היסטוריה</h2><ul class="list" id="trainList"></ul></div>
+  <div class="card">
+    <h2>תוכנית שבועית לרוכבת הרים</h2>
+    <ul class="list" id="planList"></ul>
+    <p class="mute">אפשר לערוך את התוכנית בהגדרות.</p>
+  </div>
+  <div class="card">
+    <h2>אימון כוח לרוכבים (35 דק׳)</h2>
+    <ul class="list">
+      <li>סקוואט גביע<span class="mute">3×10</span></li>
+      <li>מכרעים לאחור<span class="mute">3×8 לכל רגל</span></li>
+      <li>דדליפט רומני<span class="mute">3×10</span></li>
+      <li>חתירה במשקולת<span class="mute">3×10</span></li>
+      <li>שכיבות סמיכה<span class="mute">3×מקסימום</span></li>
+      <li>פלאנק + פלאנק צד<span class="mute">3×40 שנ׳</span></li>
+      <li>גשר ישבן ברגל אחת<span class="mute">3×12</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- הגדרות -->
+<section id="s-set">
+  <div class="card">
+    <h2>היעדים שלי</h2>
+    <div class="grid2">
+      <label class="mute">משקל (ק״ג)<input id="sW" type="number" inputmode="decimal"></label>
+      <label class="mute">מטרה<select id="sGoal"><option value="keep">שמירה</option><option value="cut">ירידה עדינה</option><option value="perf">ביצועים</option></select></label>
+    </div>
+    <div class="grid2">
+      <label class="mute">יעד קלוריות<input id="sKcal" type="number"></label>
+      <label class="mute">יעד חלבון (ג׳)<input id="sProt" type="number"></label>
+    </div>
+    <div class="grid2">
+      <label class="mute">יעד פחמימות (ג׳)<input id="sCarb" type="number"></label>
+      <label class="mute">יעד מים (כוסות)<input id="sWater" type="number"></label>
+    </div>
+    <div class="chips"><button onclick="calcTargets()">חישוב אוטומטי לפי משקל ומטרה</button></div>
+    <button style="margin-top:10px;width:100%" onclick="saveSet()">שמירה</button>
+  </div>
+  <div class="card">
+    <h2>מעקב משקל</h2>
+    <div class="row"><input id="wIn" type="number" inputmode="decimal" placeholder="משקל היום" style="margin:0"><button onclick="addWeight()">שמירה</button></div>
+    <ul class="list" id="wList"></ul>
+  </div>
+  <div class="card">
+    <h2>התוכנית השבועית</h2>
+    <div id="planEdit"></div>
+    <button onclick="savePlan()" style="width:100%">שמירת התוכנית</button>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="on" data-s="home">היום</button>
+  <button data-s="food">תזונה</button>
+  <button data-s="train">אימונים</button>
+  <button data-s="set">הגדרות</button>
+</nav>
+
+<script>
+const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const KEY='dinamoFit.v1';
+const PRESETS=[
+  ['שקשוקה (2 ביצים) + פרוסה',380,18,28],['יוגורט חלבון + גרנולה',300,22,35],['קוטג׳ 5% (גביע)',210,25,8],
+  ['חזה עוף 150 ג׳',250,46,0],['אורז / פסטה (כוס)',220,5,45],['סלט ישראלי + טחינה',220,6,12],
+  ['טונה במים (קופסה)',120,26,0],['חומוס (חצי צלחת) + פיתה',520,18,70],['בננה',105,1,27],
+  ['3 תמרים מג׳הול',200,1,54],['ג׳ל אנרגיה',100,0,25],['שייק חלבון',150,25,5],['חופן שקדים',170,6,6]
+];
+const DEFAULT_PLAN=['רכיבת שטח ארוכה (2–3 שעות, קצב שיחה)','מנוחה / מוביליטי 20 דק׳','אינטרוולים: 5×4 דק׳ חזק בעלייה','כוח 35 דק׳','רכיבה קלה 60 דק׳ / הדרכה','כוח 35 דק׳ + טכניקה','מנוחה'];
+let st=JSON.parse(localStorage.getItem(KEY)||'null')||{set:{w:60,goal:'perf',kcal:2000,prot:110,carb:230,water:10},food:{},train:[],water:{},weights:[],plan:DEFAULT_PLAN};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(st));
+const dkey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='s-'+b.dataset.s));
+  window.scrollTo(0,0);
+});
+
+function bar(id,txt,val,goal,unit){const p=Math.min(100,goal?val/goal*100:0);$(id).style.width=p+'%';$(id).style.background=p>=100?'var(--ok)':'var(--blue)';$(txt).textContent=`${Math.round(val)} / ${goal} ${unit}`}
+
+function render(){
+  const t=new Date();$('today').textContent=`יום ${DAYS[t.getDay()]}, ${t.toLocaleDateString('he-IL')}`;
+  const f=st.food[dkey()]||[];const sum=k=>f.reduce((a,x)=>a+(+x[k]||0),0);
+  bar('kcalBar','kcalTxt',sum('kcal'),st.set.kcal,'קק״ל');bar('protBar','protTxt',sum('prot'),st.set.prot,'ג׳');
+  bar('carbBar','carbTxt',sum('carb'),st.set.carb,'ג׳');bar('waterBar','waterTxt',st.water[dkey()]||0,st.set.water,'כוסות');
+  $('foodList').innerHTML=f.length?f.map((x,i)=>`<li><span>${esc(x.name)}</span><span class="mute">${x.kcal||0} קק״ל · ${x.prot||0} ח׳ <button class="x" onclick="delFood(${i})">✕</button></span></li>`).join(''):'<li class="mute">עוד לא נרשם כלום</li>';
+  // week (Sunday start)
+  const start=new Date(t);start.setDate(t.getDate()-t.getDay());let mins=0,n=0;
+  $('week').innerHTML=DAYS.map((d,i)=>{const dd=new Date(start);dd.setDate(start.getDate()+i);const k=dkey(dd);const tr=st.train.filter(x=>x.date===k);tr.forEach(x=>{mins+=+x.min||0;n++});return `<div class="${tr.length?'done':''} ${i===t.getDay()?'today':''}">${d[0]}׳</div>`}).join('');
+  $('weekSum').textContent=`${n} אימונים · ${Math.floor(mins/60)} שע׳ ${mins%60} דק׳ השבוע`;
+  $('planToday').innerHTML=`<div class="tip">${esc(st.plan[t.getDay()])}</div>`;
+  $('trainList').innerHTML=st.train.length?st.train.slice().reverse().slice(0,30).map(x=>`<li><span>${esc(x.type)}${x.note?' — '+esc(x.note):''}<br><span class="mute">${x.date.split('-').reverse().join('.')}</span></span><span class="mute">${x.min||0} דק׳ · ${x.rpe||'-'}/10 <button class="x" onclick="delTrain(${x.id})">✕</button></span></li>`).join(''):'<li class="mute">עוד לא נרשמו אימונים</li>';
+  $('planList').innerHTML=st.plan.map((p,i)=>`<li><b>${DAYS[i]}</b><span class="mute" style="text-align:left">${esc(p)}</span></li>`).join('');
+  $('planEdit').innerHTML=st.plan.map((p,i)=>`<label class="mute">${DAYS[i]}<input data-p="${i}" value="${esc(p)}"></label>`).join('');
+  $('wList').innerHTML=st.weights.slice(-8).reverse().map(x=>`<li><span>${x.d.split('-').reverse().join('.')}</span><span>${x.w} ק״ג</span></li>`).join('');
+  ['W','Goal','Kcal','Prot','Carb','Water'].forEach(k=>$('s'+k).value=st.set[k.toLowerCase()]);
+}
+$('presets').innerHTML=PRESETS.map((p,i)=>`<button onclick="addPreset(${i})">${p[0]}</button>`).join('');
+function addPreset(i){const p=PRESETS[i];(st.food[dkey()]??=[]).push({name:p[0],kcal:p[1],prot:p[2],carb:p[3]});save();render()}
+function addFood(){const name=$('fName').value.trim();if(!name)return;(st.food[dkey()]??=[]).push({name,kcal:+$('fKcal').value||0,prot:+$('fProt').value||0,carb:+$('fCarb').value||0});['fName','fKcal','fProt','fCarb'].forEach(k=>$(k).value='');save();render()}
+function delFood(i){st.food[dkey()].splice(i,1);save();render()}
+function addWater(n){st.water[dkey()]=Math.max(0,(st.water[dkey()]||0)+n);save();render()}
+function addTrain(){st.train.push({id:Date.now(),date:dkey(),type:$('tType').value,min:+$('tMin').value||0,rpe:+$('tRpe').value||0,note:$('tNote').value.trim()});['tMin','tRpe','tNote'].forEach(k=>$(k).value='');save();render()}
+function delTrain(id){st.train=st.train.filter(x=>x.id!==id);save();render()}
+function calcTargets(){const w=+$('sW').value||60,g=$('sGoal').value;const base=w*({keep:33,cut:28,perf:37}[g]);$('sKcal').value=Math.round(base/50)*50;$('sProt').value=Math.round(w*({keep:1.6,cut:2,perf:1.8}[g]));$('sCarb').value=Math.round(w*({keep:4,cut:3,perf:5.5}[g]));$('sWater').value=Math.round(w*35/250)}
+function saveSet(){['W','Goal','Kcal','Prot','Carb','Water'].forEach(k=>{const v=$('s'+k).value;st.set[k.toLowerCase()]=k==='Goal'?v:+v});save();render()}
+function addWeight(){const w=+$('wIn').value;if(!w)return;st.weights.push({d:dkey(),w});st.set.w=w;$('wIn').value='';save();render()}
+function savePlan(){document.querySelectorAll('[data-p]').forEach(i=>st.plan[+i.dataset.p]=i.value);save();render()}
+render();
+</script>
+</body>
+</html>
